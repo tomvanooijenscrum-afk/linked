@@ -297,112 +297,6 @@
   }
 }
 
-/* ---- Kaartje (illustratie) ---- */
-
-.request-map {
-  margin: 16px 0 0;
-}
-
-.request-map svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: var(--radius);
-  background: var(--night-2);
-}
-
-.map-blocks rect {
-  fill: var(--night-3);
-}
-
-.map-park {
-  fill: #34502a;
-}
-
-.map-links line {
-  stroke: #a993ff;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-dasharray: 4 6;
-  opacity: 0;
-  transition: opacity 0.4s, stroke 0.4s;
-}
-
-.map-helpers circle {
-  fill: #6b6396;
-  stroke: var(--night);
-  stroke-width: 3;
-  transition: fill 0.4s;
-}
-
-.map-pulses circle {
-  fill: var(--help);
-  opacity: 0;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-.map-you {
-  fill: var(--help);
-  stroke: #fff;
-  stroke-width: 3;
-  transition: fill 0.4s;
-}
-
-[data-status="sent"] .map-pulses circle {
-  animation: map-pulse 1.6s ease-out infinite;
-}
-
-[data-status="sent"] .map-pulses circle + circle {
-  animation-delay: 0.8s;
-}
-
-[data-status="sent"] .map-links line {
-  opacity: 0.7;
-  animation: map-flow 0.8s linear infinite;
-}
-
-[data-status="received"] .map-links line {
-  opacity: 1;
-  stroke: var(--lime);
-  stroke-dasharray: none;
-}
-
-[data-status="received"] .map-helpers circle {
-  fill: var(--lime);
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: map-pop 0.4s ease-out;
-}
-
-[data-status="cancelled"] .map-you {
-  fill: #6b6396;
-}
-
-@keyframes map-pulse {
-  from {
-    opacity: 0.5;
-    transform: scale(1);
-  }
-
-  to {
-    opacity: 0;
-    transform: scale(6);
-  }
-}
-
-@keyframes map-flow {
-  to {
-    stroke-dashoffset: -10;
-  }
-}
-
-@keyframes map-pop {
-  50% {
-    transform: scale(1.4);
-  }
-}
-
 /* ---- Onderkant kaart: één regel, 112 als belknop ---- */
 
 .help-card .demo-note {
@@ -493,16 +387,10 @@
 
 @media (prefers-reduced-motion: reduce) {
   .btn-help,
-  .request-map *,
   .volunteer-card,
   .status-dot {
     animation: none !important;
     transition: none !important;
-  }
-
-  [data-status="sent"] .map-pulses circle:first-child {
-    opacity: 0.3;
-    transform: scale(2.5);
   }
 }
 

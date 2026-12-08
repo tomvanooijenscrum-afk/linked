@@ -256,27 +256,28 @@ async function askHelp(server, body = {}) {
   await laptop.poll();
   await tablet.poll();
   for (const page of [laptop, tablet]) {
-    // Gesorteerd op afstand: req-2 (~0,33 km) staat het dichtst bij.
-    assert.deepEqual(page.titles(), ["Request 2", "Request 1"]);
-    assert.deepEqual(page.states(), ["Closest", "Waiting"]);
+    assert.deepEqual(page.titles(), ["Request 1", "Request 2"]);
+    assert.deepEqual(page.states(), ["Waiting", "Waiting"]);
     assert.equal(page.get("tap-alert").hidden, false, "Melding bij een nieuwe aanvraag");
     assert.ok(page.get("tap-alert-text").textContent.startsWith("Wristband WB-0001 asked for help"));
-    assert.equal(page.get("nearby-status").textContent, "2 waiting. Closest: 330 m away.");
-    assert.equal(page.leaflet.markers.length, 3, "Vrijwilliger + 2 aanvragen op de kaart");
+    assert.ok(page.get("tap-alert-text").textContent.includes("Location unavailable"));
+    assert.equal(page.get("nearby-status").textContent, "2 waiting.");
+    assert.equal(page.leaflet.markers.length, 1, "Alleen de vrijwilliger staat op de kaart");
   }
   // Niets veranderd: dezelfde knoppen blijven staan (focus blijft behouden).
   const before = laptop.items()[0];
   await laptop.poll();
   assert.equal(laptop.items()[0], before, "Lijst niet opnieuw opgebouwd zonder wijziging");
-  const details = laptop.items()[0].children[0].children[1].textContent;
+  const details = laptop.items()[1].children[0].children[1].textContent;
+  assert.ok(details.startsWith("Location unavailable"), details);
   assert.ok(details.includes("wristband WB-0001 at Glow"), details);
-  assert.ok(laptop.items()[1].children[0].children[1].textContent.includes("via the Linked app"));
+  assert.ok(laptop.items()[0].children[0].children[1].textContent.includes("via the Linked app"));
 
   // 4. Laptop drukt op Accept: eerst het formulier, pas daarna de acceptatie.
   const acceptsBefore = server.state.calls.filter((c) => c.path.endsWith("/accept")).length;
-  await laptop.openAccept(0);
+  await laptop.openAccept(1);
   assert.equal(laptop.get("accept-card").hidden, false, "Formulier opent bij Accept");
-  assert.equal(laptop.get("accept-summary").textContent, "Request 2 · 330 m away");
+  assert.equal(laptop.get("accept-summary").textContent, "Request 2 · Location unavailable");
   assert.equal(laptop.get("accept-name").value, "helper", "Naam vooraf: gebruikersnaam");
   assert.equal(laptop.get("accept-clothing").value, "", "Kleding nooit vooraf ingevuld");
   assert.equal(
@@ -318,7 +319,7 @@ async function askHelp(server, body = {}) {
   assert.equal(server.state.requests.find((r) => r.id === "req-2").status, "pending");
 
   // Geldig: nu gaat de acceptatie met de gegevens naar de server.
-  await laptop.openAccept(0);
+  await laptop.openAccept(1);
   laptop.fillAccept({ name: "  Sam  ", age: "27", clothing: "Red   jacket, black cap" });
   await laptop.submitAccept();
   const acceptCall = server.state.calls.filter((c) => c.path.endsWith("/accept")).at(-1);
@@ -342,7 +343,7 @@ async function askHelp(server, body = {}) {
 
   await tablet.poll();
   assert.ok(tablet.states().includes("Accepted by helper"));
-  assert.equal(tablet.get("nearby-status").textContent, "1 waiting. Closest: 1.0 km away.");
+  assert.equal(tablet.get("nearby-status").textContent, "1 waiting.");
   assert.equal(tablet.get("tap-alert").hidden, true, "Melding weg na acceptatie elders");
 
   // Tweede keer: naam, geslacht en leeftijd staan klaar, kleding niet.
@@ -388,7 +389,7 @@ async function askHelp(server, body = {}) {
   // 5b. Formulier staat open en een ander is sneller: bij de volgende ronde dicht.
   await askHelp(server);
   await tablet.poll();
-  await tablet.openAccept(0);
+  await tablet.openAccept(tablet.items().findIndex((item) => item.dataset.status === "pending"));
   assert.equal(tablet.get("accept-card").hidden, false);
   const taken = server.state.requests.at(-1);
   taken.status = "accepted";
@@ -408,7 +409,7 @@ async function askHelp(server, body = {}) {
   assert.ok(tablet.states().every((state) => state.startsWith("Accepted")));
   assert.equal(tablet.get("tap-alert").hidden, true);
   await tablet.click("availability-toggle");
-  assert.ok(tablet.states().includes("Closest"));
+  assert.ok(tablet.states().includes("Waiting"));
 
   // 7. Aanvrager annuleert: verdwijnt overal.
   const phone = server.device();
@@ -533,6 +534,15 @@ async function askHelp(server, body = {}) {
   assert.deepEqual(Object.keys(live.state.volunteerLocations).sort(), ["helper", "helper2"]);
 
   await askHelp(live);
+  await deviceB.poll();
+  assert.ok(!deviceB.leaflet.markers.some((m) => m.tooltip?.startsWith("Request 1")));
+  const livePhone = live.device();
+  const shareRequesterLocation = (latitude) => livePhone.fetch("/api/help-requests/req-1/location", {
+    method: "POST",
+    headers: { "X-Linked-Request": "1", "X-Linked-Secret": "secret-req-1" },
+    body: JSON.stringify({ latitude, longitude: 5.4816 }),
+  });
+  await shareRequesterLocation(51.4606);
   await deviceA.poll();
   await deviceB.poll();
   assert.equal(deviceA.get("nearby-status").textContent, "1 waiting. Closest: 0 m away.",
@@ -546,11 +556,7 @@ async function askHelp(server, body = {}) {
     "Zichzelf niet dubbel");
 
   // De aanvrager deelt ook live: de vrijwilliger ziet dat.
-  await live.device().fetch("/api/help-requests/req-1/location", {
-    method: "POST",
-    headers: { "X-Linked-Request": "1", "X-Linked-Secret": "secret-req-1" },
-    body: JSON.stringify({ latitude: 51.4526, longitude: 5.4816 }),
-  });
+  await shareRequesterLocation(51.4526);
   const listBefore = deviceB.items()[0];
   await deviceB.poll();
   assert.equal(deviceB.items()[0], listBefore, "Bewegen bouwt de lijst niet opnieuw op");
@@ -581,9 +587,9 @@ async function askHelp(server, body = {}) {
   blockedGps.deny();
   await settle();
   assert.equal(blocked.get("location-chip").textContent,
-    "Location blocked · using demo position (Fontys)");
+    "Location blocked. Using the default location near Fontys.");
   assert.equal(blockedGps.watches.size, 0, "Niet blijven vragen");
-  assert.equal(blocked.leaflet.markers[0].tooltip, "Your demo position (Fontys Rachelsmolen)");
+  assert.equal(blocked.leaflet.markers[0].tooltip, "Default location near Fontys Rachelsmolen");
 
   console.log(
     "Passed: sign-in gate, two volunteers on different devices see the same " +

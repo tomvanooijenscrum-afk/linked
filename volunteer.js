@@ -41,11 +41,11 @@ const requestStore = globalThis.LinkedRequestStore;
 const geo = globalThis.LinkedGeo;
 const requestMap = globalThis.LinkedRequestMap;
 const locationMessages = {
-  off: "Using demo position",
+  off: "Using the default location near Fontys",
   waiting: "Finding your location…",
   tracking: "Live location on · other volunteers and the person you help can see it",
-  denied: "Location blocked · using demo position (Fontys)",
-  unavailable: "Location unavailable · using demo position (Fontys)",
+  denied: "Location blocked. Using the default location near Fontys.",
+  unavailable: "Live location is unavailable. Using the default location near Fontys.",
 };
 const api = globalThis.LinkedWristbandApi.createApi();
 
@@ -169,6 +169,16 @@ function formatDistance(meters) {
     : `${(meters / 1000).toFixed(1)} km away`;
 }
 
+function requestDistance(request, from) {
+  return request.location?.source === "device"
+    ? geo.distanceMeters(from, request.location)
+    : null;
+}
+
+function describeRequestLocation(distance) {
+  return distance === null ? "Location unavailable" : formatDistance(distance);
+}
+
 function formatTime(timestamp) {
   return new Intl.DateTimeFormat(undefined, {
     timeStyle: "short",
@@ -235,14 +245,15 @@ function renderRequests() {
   const labelled = requests.map((request, index) => ({
     ...request,
     label: `Request ${index + 1}`,
-    distanceMeters: geo.distanceMeters(me, request.location),
+    distanceMeters: requestDistance(request, me),
   }));
   // Onbeschikbaar: wachtende aanvragen blijven bestaan, maar zijn verborgen.
   const visible = labelled
     .filter((request) => available || request.status === "accepted")
-    .sort((a, b) => a.distanceMeters - b.distanceMeters);
+    .sort((a, b) => (a.distanceMeters ?? Infinity) - (b.distanceMeters ?? Infinity));
   const pending = visible.filter((request) => request.status === "pending");
-  const closestId = pending[0]?.id;
+  const closest = pending.find((request) => request.distanceMeters !== null);
+  const closestId = closest?.id;
   const ordered = [
     ...visible.filter((request) => request.id === closestId),
     ...visible.filter((request) => request.id !== closestId),
@@ -267,10 +278,10 @@ function renderRequests() {
   }
   for (const request of ordered) {
     const details = detailsById.get(request.id);
-    const live = request.location?.source === "device" ? " · live location" : "";
+    const live = request.distanceMeters === null ? "" : " · live location";
     if (details) {
       details.textContent =
-        `${formatDistance(request.distanceMeters)}${live} · ` +
+        `${describeRequestLocation(request.distanceMeters)}${live} · ` +
         `${describeSource(request)} · ${formatTime(request.createdAt)}`;
     }
   }
@@ -280,9 +291,8 @@ function renderRequests() {
   if (!loaded) {
     status = offline ? "Could not reach Linked. Trying again…" : "Loading requests…";
   } else if (pending.length > 0) {
-    status =
-      `${pending.length} waiting. Closest: ` +
-      `${formatDistance(pending[0].distanceMeters)}.`;
+    status = `${pending.length} waiting.`;
+    if (closest) status += ` Closest: ${formatDistance(closest.distanceMeters)}.`;
   } else if (!available) {
     status = "You are unavailable. New requests are not shown.";
   } else if (visible.length > 0) {
@@ -312,10 +322,15 @@ function renderRequests() {
 
   // Andere vrijwilligers; zichzelf staat al als "You" op de kaart.
   const others = volunteers.filter((volunteer) => !volunteer.isMe);
+  const mappedRequests = ordered.filter((request) => request.distanceMeters !== null);
   const mapSignature = JSON.stringify([
     signature,
     [me.latitude, me.longitude],
-    ordered.map((request) => [request.location.latitude, request.location.longitude]),
+    mappedRequests.map((request) => [
+      request.id,
+      request.location.latitude,
+      request.location.longitude,
+    ]),
     others.map((volunteer) => [
       volunteer.name,
       volunteer.location.latitude,
@@ -324,7 +339,7 @@ function renderRequests() {
   ]);
   if (mapSignature !== renderedMap) {
     renderedMap = mapSignature;
-    requestMap.update(el.requestsMap, me, ordered, undefined, undefined, others);
+    requestMap.update(el.requestsMap, me, mappedRequests, undefined, undefined, others);
   }
 }
 
@@ -361,14 +376,16 @@ function announceNewRequests(previouslyLoaded) {
   if (!previouslyLoaded || fresh.length === 0 || !isAvailable()) return;
 
   const newest = fresh[fresh.length - 1];
-  const distance = geo.distanceMeters(myLocation(), newest.location);
+  const distance = requestDistance(newest, myLocation());
   alertedRequestId = newest.id;
   const who =
     newest.source === "app"
       ? "Someone asked for help"
       : `Wristband ${newest.wristbandLabel ?? newest.tagUid} asked for help`;
   el.alertText.textContent =
-    `${who} just now, ${formatDistance(distance)}. See the map below.`;
+    distance === null
+      ? `${who} just now. Location unavailable. See the request list below.`
+      : `${who} just now, ${formatDistance(distance)}. See the map below.`;
   el.alert.hidden = false;
 }
 
@@ -433,7 +450,7 @@ function openAcceptForm(request) {
   accepting = { id: request.id };
   const profile = requestStore.getProfile();
   el.acceptSummary.textContent =
-    `${request.label} · ${formatDistance(request.distanceMeters)}`;
+    `${request.label} · ${describeRequestLocation(request.distanceMeters)}`;
   el.acceptName.value = profile?.name || user?.username || "";
   el.acceptGender.value = profile?.gender ?? "";
   el.acceptAge.value = profile?.age ?? "";

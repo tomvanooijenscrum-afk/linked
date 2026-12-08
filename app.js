@@ -6,7 +6,6 @@ const cancelButton = document.querySelector("#cancel-button");
 const statusBanner = document.querySelector("#request-status");
 const statusTitle = document.querySelector("#status-title");
 const statusDescription = document.querySelector("#status-description");
-const requestMap = document.querySelector("#request-map");
 const locationStatus = document.querySelector("#location-status");
 const liveMapElement = document.querySelector("#live-map");
 const soundToggle = document.querySelector("#sound-toggle");
@@ -285,12 +284,12 @@ function locationText() {
   if (state === "denied") {
     return translate(
       "location.live.denied",
-      "Location is off. Volunteers see an approximate demo spot.",
+      "Live location is off.",
     );
   }
   return translate(
     "location.live.unavailable",
-    "Your location is not available. Volunteers see an approximate demo spot.",
+    "Live location is unavailable.",
   );
 }
 
@@ -308,7 +307,6 @@ function renderLocation() {
     liveMapElement.hidden = !showMap;
   }
   // De illustratie maakt plaats voor de echte kaart.
-  requestMap.hidden = showMap;
   if (liveMapElement && globalThis.LinkedLiveMap) {
     globalThis.LinkedLiveMap.update(
       liveMapElement,
@@ -444,14 +442,6 @@ function render() {
 
   renderVolunteer();
 
-  requestMap.dataset.status =
-    requestStatus === "accepted" || requestStatus === "cancelFailed"
-      ? "received"
-      : requestStatus === "sending"
-        ? "sent"
-        : requestStatus === "failed"
-          ? "idle"
-          : requestStatus;
   soundToggle.setAttribute("aria-pressed", String(soundEnabled));
   soundToggleLabel.textContent = soundEnabled
     ? (i18n?.t("sound.on") ?? "Sound on")

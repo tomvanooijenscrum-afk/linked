@@ -39,7 +39,6 @@ function setup({
     "#request-status",
     "#status-title",
     "#status-description",
-    "#request-map",
     "#sound-toggle",
     "#sound-toggle-label",
     "#location-status",
@@ -139,7 +138,6 @@ function setup({
     },
     title: () => elements.get("#status-title").textContent,
     label: () => elements.get("#request-button-label").textContent,
-    mapStatus: () => elements.get("#request-map").dataset.status,
   };
 }
 
@@ -153,7 +151,6 @@ const posts = (server) =>
   assert.equal(app.elements.get("#cancel-button").hidden, true);
   const sending = app.click("#request-button");
   assert.equal(app.title(), "Sending your request…");
-  assert.equal(app.mapStatus(), "sent");
   for (let click = 0; click < 10; click += 1) app.click("#request-button");
   await sending;
   await settle();
@@ -162,7 +159,6 @@ const posts = (server) =>
   assert.ok(app.elements.get("#status-description").textContent.includes("Volunteers nearby"));
   assert.equal(app.elements.get("#request-button").hidden, true);
   assert.equal(app.elements.get("#cancel-button").hidden, false);
-  assert.equal(app.mapStatus(), "received");
   assert.equal(app.elements.get("#request-status").dataset.status, "received");
   const saved = app.store.getRequest();
   assert.equal(saved.id, "req-1");
@@ -194,7 +190,6 @@ const posts = (server) =>
   assert.equal(app.label(), "Ask for help again");
   assert.equal(app.server.state.requests[0].status, "cancelled");
   assert.equal(app.confetti.length, 1, "Geen confetti bij annuleren");
-  assert.equal(app.mapStatus(), "cancelled");
 
   // 4. Geopend met een polsbandje: het token gaat mee.
   const tapped = setup({ token: "active-token" });
@@ -309,7 +304,6 @@ const posts = (server) =>
   assert.equal(live.elements.get("#volunteer-card").hidden, false);
   assert.equal(live.elements.get("#volunteer-clothing").textContent, "Red jacket");
   assert.equal(live.elements.get("#live-map").hidden, false, "Kaart met de vrijwilliger");
-  assert.equal(live.elements.get("#request-map").hidden, true, "Illustratie maakt plaats");
   assert.equal(live.timers.size, 1, "Blijft volgen");
   live.server.state.volunteerLocations.helper.latitude = 51.4436;
   await live.runPoll();
@@ -320,7 +314,6 @@ const posts = (server) =>
   assert.equal(gps.watches.size, 0, "Geen locatie meer na annuleren");
   assert.equal(live.elements.get("#location-status").hidden, true);
   assert.equal(live.elements.get("#live-map").hidden, true);
-  assert.equal(live.elements.get("#request-map").hidden, false);
 
   // 12. Locatie geweigerd: aanvraag werkt gewoon, met uitleg.
   const deniedGps = createFakeGeolocation();
@@ -330,7 +323,7 @@ const posts = (server) =>
   await settle();
   assert.equal(denied.title(), "Request sent");
   assert.equal(denied.elements.get("#location-status").textContent,
-    "Location is off. Volunteers see an approximate demo spot.");
+    "Live location is off.");
   assert.equal(deniedGps.watches.size, 0, "Niet opnieuw vragen na weigeren");
   assert.ok(!denied.server.state.calls.some((call) => call.path.endsWith("/location")));
 
@@ -338,7 +331,7 @@ const posts = (server) =>
   const noGps = setup();
   await noGps.click("#request-button");
   assert.equal(noGps.elements.get("#location-status").textContent,
-    "Your location is not available. Volunteers see an approximate demo spot.");
+    "Live location is unavailable.");
   // 11. Wie komt er: pas na acceptatie zichtbaar, met naam, geslacht, leeftijd en kleding.
   const who = setup();
   const card = (id) => who.elements.get(id);

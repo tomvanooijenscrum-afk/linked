@@ -5,7 +5,7 @@
   const volunteerLocation = Object.freeze({
     latitude: 51.4516,
     longitude: 5.4816,
-    label: "Your demo position (Fontys Rachelsmolen)",
+    label: "Default location near Fontys Rachelsmolen",
   });
 
   // Haversine: afstand in meters over het aardoppervlak.

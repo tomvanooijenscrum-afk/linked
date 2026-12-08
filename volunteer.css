@@ -113,26 +113,6 @@
   letter-spacing: 0.06em;
 }
 
-.live-badge {
-  background: var(--help);
-  color: #fff;
-}
-
-.live-badge::before {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #fff;
-  content: "";
-  animation: live-blink 1.4s ease-in-out infinite;
-}
-
-@keyframes live-blink {
-  50% {
-    opacity: 0.3;
-  }
-}
-
 .inbox-status {
   margin: 0;
   font-size: 14px;
@@ -400,8 +380,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tap-alert,
-  .live-badge::before {
+  .tap-alert {
     animation: none;
   }
 }
