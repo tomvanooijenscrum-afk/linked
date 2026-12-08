@@ -5,9 +5,7 @@
 ((global) => {
   const storageKey = "linked.help-request.v2";
   const availabilityKey = "linked.volunteer-availability.v1";
-  // Naam, geslacht en leeftijd van de vrijwilliger op dit apparaat, zodat
-  // die ze niet bij elke acceptatie opnieuw hoeft in te vullen. Kleding
-  // hoort er bewust niet bij: die is elke keer anders.
+  // Herkenningsgegevens blijven beschikbaar zolang dit browsertabblad open is.
   const profileKey = "linked.volunteer-profile.v1";
   const validGenders = new Set(["woman", "man", "non_binary", "not_shared"]);
   const validStatuses = new Set(["pending", "accepted", "cancelled"]);
@@ -34,28 +32,32 @@
     return status;
   }
 
-  function getProfile() {
+  function getProfile(username) {
     let profile;
     try {
-      profile = JSON.parse(global.localStorage.getItem(profileKey));
+      profile = JSON.parse(global.sessionStorage.getItem(profileKey));
     } catch (error) {
       console.error("Could not read the saved volunteer profile.", error);
       return null;
     }
-    if (profile === null || typeof profile !== "object") {
+    if (!profile || profile.username !== username) {
       return null;
     }
     return {
       name: typeof profile.name === "string" ? profile.name.slice(0, 40) : "",
       gender: validGenders.has(profile.gender) ? profile.gender : "",
-      age: Number.isInteger(profile.age) ? profile.age : null,
+      age: typeof profile.age === "string" ? profile.age : "",
+      clothing: typeof profile.clothing === "string" ? profile.clothing.slice(0, 200) : "",
     };
   }
 
   // Opslaan mag mislukken (privémodus, volle opslag): dan typt men opnieuw.
-  function saveProfile({ name, gender, age }) {
+  function saveProfile(username, { name, gender, age, clothing }) {
     try {
-      global.localStorage.setItem(profileKey, JSON.stringify({ name, gender, age }));
+      global.sessionStorage.setItem(
+        profileKey,
+        JSON.stringify({ username, name, gender, age, clothing }),
+      );
       return true;
     } catch (error) {
       console.error("Could not save the volunteer profile.", error);
@@ -65,6 +67,7 @@
 
   function clearProfile() {
     try {
+      global.sessionStorage.removeItem(profileKey);
       global.localStorage.removeItem(profileKey);
     } catch (error) {
       console.error("Could not clear the volunteer profile.", error);

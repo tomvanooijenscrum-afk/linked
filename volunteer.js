@@ -407,6 +407,8 @@ async function refresh() {
   } else if (result.httpStatus === 401 || result.httpStatus === 403) {
     // Sessie verlopen of rol ingetrokken.
     stop();
+    closeAcceptForm();
+    requestStore.clearProfile();
     user = null;
     if (result.httpStatus === 403) showPageMessage(describe("FORBIDDEN"));
   } else {
@@ -448,14 +450,13 @@ function openAcceptForm(request) {
     return;
   }
   accepting = { id: request.id };
-  const profile = requestStore.getProfile();
+  const profile = requestStore.getProfile(user.username);
   el.acceptSummary.textContent =
     `${request.label} · ${describeRequestLocation(request.distanceMeters)}`;
-  el.acceptName.value = profile?.name || user?.username || "";
+  el.acceptName.value = profile?.name ?? user.username;
   el.acceptGender.value = profile?.gender ?? "";
   el.acceptAge.value = profile?.age ?? "";
-  // Kleding is elke keer anders: nooit vooraf invullen.
-  el.acceptClothing.value = "";
+  el.acceptClothing.value = profile?.clothing ?? "";
   showAcceptError(null);
   el.acceptSubmit.disabled = false;
   el.acceptCard.hidden = false;
@@ -463,6 +464,16 @@ function openAcceptForm(request) {
   // Focus op het eerste veld dat nog leeg is.
   const firstEmpty = detailFields.find((field) => !detailInputs[field].value);
   detailInputs[firstEmpty ?? "clothing"].focus();
+}
+
+function saveAcceptForm() {
+  if (!accepting || !user) return;
+  requestStore.saveProfile(user.username, {
+    name: el.acceptName.value,
+    gender: el.acceptGender.value,
+    age: el.acceptAge.value,
+    clothing: el.acceptClothing.value,
+  });
 }
 
 function closeAcceptForm({ restoreFocus = false } = {}) {
@@ -510,6 +521,7 @@ async function submitAccept(event) {
     return;
   }
 
+  saveAcceptForm();
   const { details, invalid } = readAcceptForm();
   if (invalid) {
     showAcceptError(detailMessages[invalid], invalid);
@@ -526,7 +538,6 @@ async function submitAccept(event) {
   if (accepting?.id !== requestId) return;
 
   if (result.ok) {
-    requestStore.saveProfile({ name: details.name, gender: details.gender, age: details.age });
     closeAcceptForm({ restoreFocus: true });
     showPageMessage(null);
     await refresh();
@@ -646,7 +657,9 @@ async function checkSession() {
       return;
     }
     showPageMessage(describe("FORBIDDEN"));
-  } else if (result.httpStatus !== 401) {
+  } else if (result.httpStatus === 401) {
+    requestStore.clearProfile();
+  } else {
     showPageMessage(describe(result.error));
   }
   render();
@@ -664,6 +677,7 @@ el.signOut.addEventListener("click", signOut);
 el.availabilityToggle.addEventListener("click", toggleAvailability);
 el.dismissAlert.addEventListener("click", dismissAlert);
 el.acceptForm.addEventListener("submit", submitAccept);
+el.acceptForm.addEventListener("input", saveAcceptForm);
 el.acceptCancel.addEventListener("click", () => closeAcceptForm({ restoreFocus: true }));
 el.clearRequests.addEventListener("click", clearRequests);
 

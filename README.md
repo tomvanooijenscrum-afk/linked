@@ -109,9 +109,10 @@ moet letten: naam, geslacht, leeftijd en kleding.
 - **Vrijwilliger:** **Accept** opent eerst het formulier **How will they
   recognise you?** (voornaam, geslacht, leeftijd, wat je nu aanhebt). Pas na
   **Accept and send details** gaat de acceptatie naar de server. Een
-  onvolledig formulier accepteert niets. Naam, geslacht en leeftijd worden op
-  dat apparaat onthouden (`linked.volunteer-profile.v1`); kleding nooit, want
-  die is elke keer anders. Uitloggen wist het onthouden profiel.
+  onvolledig formulier accepteert niets. Naam, geslacht, leeftijd en kleding
+  worden tijdens het invullen onthouden in het huidige browsertabblad, ook na
+  herladen. Bij een volgende aanvraag kun je alles aanpassen. Uitloggen wist
+  de bewaarde gegevens.
 - **Aanvrager:** op `index.html` verschijnt de kaart **Who is coming** zodra de
   aanvraag geaccepteerd is, met de kleding het grootst. Kiest de vrijwilliger
   **Prefer not to say** bij geslacht, dan toont de kaart die regel niet.

@@ -104,7 +104,10 @@ const ids = [
 // Eén browser op één apparaat.
 async function openPage(
   server,
-  { hostname = "linked-mu-jet.vercel.app", bridge = null, geolocation = undefined } = {},
+  {
+    hostname = "linked-mu-jet.vercel.app", bridge = null, geolocation = undefined,
+    device = server.device(), sessionStorage = createStorage(),
+  } = {},
 ) {
   const elements = new Map();
   for (const id of ids) {
@@ -114,7 +117,6 @@ async function openPage(
     elements.set(id, element);
   }
 
-  const device = server.device();
   const bridgeCalls = [];
   async function fetch(url, init) {
     if (String(url).startsWith("http://127.0.0.1:5001")) {
@@ -139,6 +141,7 @@ async function openPage(
   const storage = createStorage();
   const context = vm.createContext({
     localStorage: storage,
+    sessionStorage,
     location: { hostname },
     navigator: geolocation ? { geolocation } : {},
     fetch,
@@ -165,6 +168,8 @@ async function openPage(
   const page = {
     elements,
     storage,
+    sessionStorage,
+    device,
     leaflet,
     timers,
     bridgeCalls,
@@ -202,6 +207,7 @@ async function openPage(
       for (const [field, value] of Object.entries(form)) {
         elements.get(`accept-${field}`).value = value;
       }
+      elements.get("accept-form").listeners.input();
     },
     async submitAccept() {
       await elements.get("accept-form").listeners.submit({ preventDefault() {} });
@@ -279,7 +285,7 @@ async function askHelp(server, body = {}) {
   assert.equal(laptop.get("accept-card").hidden, false, "Formulier opent bij Accept");
   assert.equal(laptop.get("accept-summary").textContent, "Request 2 · Location unavailable");
   assert.equal(laptop.get("accept-name").value, "helper", "Naam vooraf: gebruikersnaam");
-  assert.equal(laptop.get("accept-clothing").value, "", "Kleding nooit vooraf ingevuld");
+  assert.equal(laptop.get("accept-clothing").value, "", "Eerste formulier heeft nog geen kleding");
   assert.equal(
     server.state.calls.filter((c) => c.path.endsWith("/accept")).length,
     acceptsBefore,
@@ -356,10 +362,10 @@ async function askHelp(server, body = {}) {
   await laptop.openAccept(0);
   assert.deepEqual(
     [laptop.get("accept-name").value, laptop.get("accept-gender").value, laptop.get("accept-age").value],
-    ["Sam", "woman", 27],
-    "Gegevens van vorige keer onthouden op dit apparaat",
+    ["  Sam  ", "woman", "27"],
+    "Gegevens van vorige keer onthouden in dit tabblad",
   );
-  assert.equal(laptop.get("accept-clothing").value, "");
+  assert.equal(laptop.get("accept-clothing").value, "Red   jacket, black cap");
   await laptop.click("accept-cancel");
   // Opruimen: dit extra verzoek hoort niet bij de rest van de test.
   server.state.requests.pop();
@@ -461,15 +467,20 @@ async function askHelp(server, body = {}) {
     "Onbeschikbaar worden verstuurt niets");
 
   await shared.openAccept(open());
-  shared.fillAccept({ name: "Jo", gender: "not_shared", age: "41", clothing: "Blue coat" });
-  await shared.submitAccept();
-  assert.equal(shared.get("accept-card").hidden, true);
-  assert.deepEqual(JSON.parse(shared.storage.getItem("linked.volunteer-profile.v1")),
-    { name: "Jo", gender: "not_shared", age: 41 });
-  assert.ok(!shared.storage.getItem("linked.volunteer-profile.v1").includes("Blue coat"),
-    "Kleding wordt nooit bewaard");
-  await shared.click("sign-out");
-  assert.equal(shared.storage.getItem("linked.volunteer-profile.v1"), null,
+  assert.equal(shared.get("accept-clothing").value, "Blue coat");
+  shared.fillAccept({ name: "Jo", gender: "not_shared", age: "41", clothing: "Blue coat and scarf" });
+  const reloaded = await openPage(server, shared);
+  const newTab = await openPage(server, { device: shared.device });
+  await newTab.openAccept(newTab.items().findIndex((item) => item.children[1]));
+  assert.equal(newTab.get("accept-clothing").value, "", "Nieuw tabblad begint zonder kleding");
+  await reloaded.openAccept(reloaded.items().findIndex((item) => item.children[1]));
+  assert.deepEqual(["name", "gender", "age", "clothing"].map((field) => reloaded.get(`accept-${field}`).value),
+    ["Jo", "not_shared", "41", "Blue coat and scarf"], "Concept blijft staan na herladen");
+  await reloaded.submitAccept();
+  assert.equal(reloaded.get("accept-card").hidden, true);
+  assert.equal(reloaded.storage.getItem("linked.volunteer-profile.v1"), null);
+  await reloaded.click("sign-out");
+  assert.equal(reloaded.sessionStorage.getItem("linked.volunteer-profile.v1"), null,
     "Uitloggen wist het bewaarde profiel");
 
   // 10. Beheerder: mag alles leegmaken.
