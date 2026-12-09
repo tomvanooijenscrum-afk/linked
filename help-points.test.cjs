@@ -260,7 +260,7 @@ assert.match(html, /href="index\.html#page-title">Ask for help/);
 assert.match(html, /id="open-now"/);
 assert.match(html, /id="no-points"/);
 assert.match(html, /id="no-open-points"/);
-assert.match(html, /Help-point availability is unverified/);
+assert.match(html, /Check the location and opening hours with the event organiser/);
 assert.match(html, /Opening hours have not been verified/);
 assert.doesNotMatch(source, /geolocation|navigator\.|getCurrentPosition/);
 
