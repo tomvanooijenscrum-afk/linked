@@ -79,6 +79,12 @@
           headers: secretHeader(secret),
         }),
       listHelpRequests: () => request("/api/help-requests"),
+      sendHelpRequestMessage: (requestId, secret, message) =>
+        request(`/api/help-requests/${id(requestId)}/message`, {
+          method: "PUT",
+          body: { message },
+          headers: secretHeader(secret),
+        }),
       // details: { name, gender, age, clothing }, zie server/help_requests.py.
       acceptHelpRequest: (requestId, details) =>
         post(`/api/help-requests/${id(requestId)}/accept`, details),

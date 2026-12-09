@@ -14,6 +14,37 @@
   box-shadow: 0 18px 40px rgba(29, 24, 56, 0.25);
 }
 
+.request-message-form {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.request-message-form h3 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.request-message-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  resize: vertical;
+}
+
+.request-message-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .help-card p {
   color: var(--on-night-muted);
 }

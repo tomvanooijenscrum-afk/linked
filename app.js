@@ -17,6 +17,11 @@ const volunteerGenderRow = document.querySelector("#volunteer-gender-row");
 const volunteerGender = document.querySelector("#volunteer-gender");
 const volunteerAge = document.querySelector("#volunteer-age");
 const volunteerClothing = document.querySelector("#volunteer-clothing");
+const messageForm = document.querySelector("#request-message-form");
+const messageInput = document.querySelector("#request-message");
+const sendMessageButton = document.querySelector("#send-request-message");
+const skipMessageButton = document.querySelector("#skip-request-message");
+const messageStatus = document.querySelector("#request-message-status");
 const requestStore = globalThis.LinkedRequestStore;
 const i18n = globalThis.LinkedI18n;
 const languageSelect = i18n && document.querySelector("#language-select");
@@ -33,6 +38,10 @@ let volunteer = null;
 let requestStatus = getStatusFromRequest(activeRequest);
 let pollTimer = null;
 let busy = false;
+let messageRequestId = null;
+let messageFormOpen = false;
+let messageSending = false;
+let messageResult = null;
 // Verhoogd bij elke nieuwe aanvraag of annulering: oude antwoorden negeren.
 let generation = 0;
 
@@ -353,9 +362,81 @@ async function startRequest() {
   activeRequest = requestStore.saveRequest(result.request, result.secret);
   requestStatus = getStatusFromRequest(activeRequest);
   volunteer = null;
+  messageRequestId = activeRequest.id;
+  messageFormOpen = true;
+  messageSending = false;
+  messageResult = null;
+  messageInput.value = "";
   playSound("sent");
   render();
+  messageInput.focus();
   schedulePoll();
+}
+
+function closeMessageForm() {
+  messageFormOpen = false;
+  messageInput.value = "";
+  renderMessageForm();
+  cancelButton.focus();
+}
+
+async function sendRequestMessage(event) {
+  event.preventDefault();
+  if (!messageFormOpen || messageSending || busy || !isTrackable() ||
+      activeRequest.id !== messageRequestId) return;
+
+  const message = messageInput.value.trim();
+  if (!message || message.length > 500) {
+    messageResult = "invalid";
+    renderMessageForm();
+    messageInput.focus();
+    return;
+  }
+
+  const { id, secret } = activeRequest;
+  const current = generation;
+  messageSending = true;
+  messageResult = null;
+  renderMessageForm();
+  const result = await api.sendHelpRequestMessage(id, secret, message);
+  if (messageRequestId !== id) return;
+  messageSending = false;
+  if (current !== generation || !isTrackable() || activeRequest.id !== id) {
+    renderMessageForm();
+    return;
+  }
+
+  if (result.ok) {
+    messageResult = "sent";
+    closeMessageForm();
+  } else {
+    messageResult = result.error === "INVALID_REQUEST_MESSAGE" ? "invalid" : "failed";
+    renderMessageForm();
+    messageInput.focus();
+  }
+}
+
+function renderMessageForm() {
+  const relevant = isTrackable() && activeRequest.id === messageRequestId;
+  if (!relevant && messageRequestId !== null) {
+    messageRequestId = null;
+    messageFormOpen = false;
+    messageResult = null;
+    messageInput.value = "";
+  }
+  messageForm.hidden = !relevant || !messageFormOpen;
+  messageInput.disabled = messageSending || busy;
+  sendMessageButton.disabled = messageSending || busy;
+  skipMessageButton.disabled = messageSending || busy;
+  messageStatus.hidden = !relevant || !messageResult;
+  const messages = {
+    sent: "Message sent.",
+    invalid: "Enter a message of up to 500 characters.",
+    failed: "Could not send your message. Try again.",
+  };
+  messageStatus.textContent = messageStatus.hidden
+    ? ""
+    : translate("request.message." + messageResult, messages[messageResult]);
 }
 
 async function cancelRequest() {
@@ -370,6 +451,7 @@ async function cancelRequest() {
   const current = generation;
   stopPolling();
   cancelButton.disabled = true;
+  renderMessageForm();
 
   const result = await api.cancelHelpRequest(activeRequest.id, activeRequest.secret);
   busy = false;
@@ -441,6 +523,7 @@ function render() {
       : (i18n?.t("request.button") ?? "Ask for help");
 
   renderVolunteer();
+  renderMessageForm();
 
   soundToggle.setAttribute("aria-pressed", String(soundEnabled));
   soundToggleLabel.textContent = soundEnabled
@@ -472,6 +555,11 @@ globalThis.addEventListener("storage", (event) => {
 
 requestButton.addEventListener("click", startRequest);
 cancelButton.addEventListener("click", cancelRequest);
+messageForm.addEventListener("submit", sendRequestMessage);
+skipMessageButton.addEventListener("click", () => {
+  messageResult = null;
+  closeMessageForm();
+});
 soundToggle.addEventListener("click", toggleSound);
 if (languageSelect) {
   languageSelect.value = i18n.getLanguage();

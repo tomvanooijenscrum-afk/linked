@@ -12,6 +12,13 @@ globalThis.LinkedTranslations.nl = {
   "request.button": "Hulp vragen",
   "request.again": "Opnieuw hulp vragen",
   "request.cancel": "Verzoek annuleren",
+  "request.message.title": "Extra informatie voor de vrijwilliger",
+  "request.message.label": "Wat moet de vrijwilliger weten? (Optioneel)",
+  "request.message.send": "Verstuur bericht",
+  "request.message.skip": "Overslaan",
+  "request.message.sent": "Bericht verstuurd.",
+  "request.message.invalid": "Typ een bericht van maximaal 500 tekens.",
+  "request.message.failed": "Je bericht kon niet worden verstuurd. Probeer het opnieuw.",
 
   "status.idle.title": "Geen actief verzoek",
   "status.idle.description": "Je hebt nog geen hulp gevraagd.",

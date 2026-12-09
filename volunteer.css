@@ -338,6 +338,25 @@
   font-size: 14px;
 }
 
+.request-details {
+  margin-top: 8px;
+}
+
+.request-details summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.request-details[open] > :not(summary) {
+  margin-top: 6px;
+}
+
+.request-details-message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .tap-request .tap-request-title {
   color: var(--ink);
   font-size: 16px;

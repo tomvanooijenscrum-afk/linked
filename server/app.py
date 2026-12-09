@@ -381,6 +381,13 @@ def register_routes(app):
         row = help_requests.cancel(get_db(), request_id, requester_secret())
         return jsonify({"ok": True, "request": row})
 
+    @app.put("/api/help-requests/<request_id>/message")
+    def update_help_request_message(request_id):
+        help_requests.update_message(
+            get_db(), request_id, requester_secret(), json_body().get("message")
+        )
+        return jsonify({"ok": True})
+
     @app.post("/api/help-requests/<request_id>/accept")
     @require_role(*VOLUNTEER_ROLES)
     def accept_help_request(request_id):

@@ -614,6 +614,38 @@ class ServerTest(unittest.TestCase):
         listed = self.client.get("/api/help-requests").json["requests"][0]
         self.assertEqual(listed["location"]["latitude"], 51.44)
 
+    def test_request_message_is_optional_and_delivered_to_the_accepting_volunteer(self):
+        request_id, secret = self.ask_help()
+        helper = self.login("helper", self.app.test_client())
+        other = self.login("admin2", self.app.test_client())
+        path = f"/api/help-requests/{request_id}/message"
+        headers = {**HEADERS, "X-Linked-Secret": secret}
+
+        def listed(client):
+            return client.get("/api/help-requests").json["requests"][0]
+
+        self.assertIsNone(listed(helper)["requesterMessage"])
+        self.assertEqual(self.client.put(path, json={"message": "Test"}, headers=HEADERS)
+                         .status_code, 404)
+        for invalid in ("   ", "a" * 501, "a\x00b", 42):
+            self.assertEqual(self.client.put(path, json={"message": invalid}, headers=headers)
+                             .status_code, 400)
+        note = "Meet me near the east door.\nI am wearing a red coat."
+        self.assertEqual(self.client.put(path, json={"message": f" {note} "}, headers=headers)
+                         .status_code, 200)
+        self.assertEqual(listed(helper)["requesterMessage"], note)
+        self.assertEqual(self.accept(request_id, client=helper).json["request"]["requesterMessage"],
+                         note)
+        self.assertIsNone(listed(other)["requesterMessage"])
+
+        self.assertEqual(self.client.put(path, json={"message": "I moved."}, headers=headers)
+                         .status_code, 200)
+        self.assertEqual(listed(helper)["requesterMessage"], "I moved.")
+        self.client.post(f"/api/help-requests/{request_id}/cancel", json={}, headers=headers)
+        self.assertEqual(self.client.put(path, json={"message": note}, headers=headers)
+                         .status_code, 409)
+        self.assertEqual(helper.get("/api/help-requests").json["requests"], [])
+
     def test_requester_location_needs_secret_and_valid_input(self):
         request_id, secret = self.ask_help()
         here = {"latitude": 51.44, "longitude": 5.47}

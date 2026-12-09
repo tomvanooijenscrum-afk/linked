@@ -12,6 +12,13 @@ globalThis.LinkedTranslations.en = {
   "request.button": "Ask for help",
   "request.again": "Ask for help again",
   "request.cancel": "Cancel request",
+  "request.message.title": "Extra information for the volunteer",
+  "request.message.label": "What should the volunteer know? (Optional)",
+  "request.message.send": "Send message",
+  "request.message.skip": "Skip",
+  "request.message.sent": "Message sent.",
+  "request.message.invalid": "Enter a message of up to 500 characters.",
+  "request.message.failed": "Could not send your message. Try again.",
 
   "status.idle.title": "No active request",
   "status.idle.description": "You haven’t asked for help yet.",

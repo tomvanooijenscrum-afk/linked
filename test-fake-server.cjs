@@ -47,8 +47,15 @@ function createFakeServer() {
 
   // Andere vrijwilligers zien de gegevens van de vrijwilliger nooit.
   function forVolunteer(request, session) {
-    const { secret, volunteer, ...rest } = request;
-    return { ...rest, acceptedByMe: request.acceptedBy === session.user?.username };
+    const { secret, volunteer, requesterMessage, ...rest } = request;
+    const acceptedByMe = request.acceptedBy === session.user?.username;
+    return {
+      ...rest,
+      acceptedByMe,
+      requesterMessage: request.status === "pending" || acceptedByMe
+        ? (requesterMessage ?? null)
+        : null,
+    };
   }
 
   function forRequester(request) {
@@ -168,7 +175,7 @@ function createFakeServer() {
         return reply(200, { ok: true, location });
       }
 
-      const match = path.match(/^\/api\/help-requests\/([^/]+)(\/accept|\/cancel|\/location)?$/);
+      const match = path.match(/^\/api\/help-requests\/([^/]+)(\/accept|\/cancel|\/location|\/message)?$/);
       if (match) {
         const request = state.requests.find((r) => r.id === decodeURIComponent(match[1]));
         if (match[2] === "/accept") {
@@ -196,6 +203,18 @@ function createFakeServer() {
         if (match[2] === "/cancel") {
           request.status = "cancelled";
           request.volunteer = null;
+          request.requesterMessage = null;
+        }
+        if (match[2] === "/message" && method === "PUT") {
+          if (request.status === "cancelled") {
+            return reply(409, { ok: false, error: "REQUEST_CANCELLED" });
+          }
+          const message = typeof body.message === "string" ? body.message.trim() : "";
+          if (!message || message.length > 500) {
+            return reply(400, { ok: false, error: "INVALID_REQUEST_MESSAGE" });
+          }
+          request.requesterMessage = message;
+          return reply(200, { ok: true });
         }
         if (match[2] === "/location") {
           if (!validLocation(body)) return reply(400, { ok: false, error: "INVALID_LOCATION" });

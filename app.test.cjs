@@ -50,6 +50,11 @@ function setup({
     "#volunteer-gender",
     "#volunteer-age",
     "#volunteer-clothing",
+    "#request-message-form",
+    "#request-message",
+    "#send-request-message",
+    "#skip-request-message",
+    "#request-message-status",
   ];
   const elements = new Map();
   const timers = new Map();
@@ -147,9 +152,12 @@ const posts = (server) =>
 (async () => {
   // 1. Aanvragen: komt op de server, met geheim lokaal bewaard.
   const app = setup();
+  const messageForm = app.elements.get("#request-message-form");
+  assert.equal(messageForm.hidden, true);
   assert.equal(app.title(), "No active request");
   assert.equal(app.elements.get("#cancel-button").hidden, true);
   const sending = app.click("#request-button");
+  assert.equal(messageForm.hidden, true);
   assert.equal(app.title(), "Sending your request…");
   for (let click = 0; click < 10; click += 1) app.click("#request-button");
   await sending;
@@ -165,6 +173,7 @@ const posts = (server) =>
   assert.equal(saved.secret, "secret-req-1");
   assert.equal(posts(app.server)[0].body.token, undefined, "Zonder bandje geen token");
   assert.equal(app.timers.size, 1, "Status wordt gevolgd");
+  assert.equal(messageForm.hidden, false);
 
   // 2. Nog niemand: blijft wachten. Een vrijwilliger accepteert ergens anders.
   await app.runPoll();
@@ -184,6 +193,21 @@ const posts = (server) =>
   assert.equal(app.timers.size, 1, "Na acceptatie blijven volgen voor de live positie");
   assert.equal(app.store.getRequest().status, "accepted");
 
+  const messageInput = app.elements.get("#request-message");
+  messageInput.value = "  Meet me by the east door.\nI am wearing a red coat.  ";
+  const submitMessage = () => messageForm.listeners.submit({ preventDefault() {} });
+  app.server.state.online = false;
+  await submitMessage();
+  assert.equal(messageForm.hidden, false);
+  assert.ok(messageInput.value.includes("east door"));
+  app.server.state.online = true;
+  await submitMessage();
+  assert.equal(app.server.state.requests[0].requesterMessage,
+    "Meet me by the east door.\nI am wearing a red coat.");
+  assert.equal(messageForm.hidden, true);
+  assert.equal(app.elements.get("#request-message-status").textContent, "Message sent.");
+  assert.equal(posts(app.server).length, 1);
+
   // 3. Annuleren na acceptatie.
   await app.click("#cancel-button");
   assert.equal(app.title(), "Request cancelled");
@@ -194,6 +218,9 @@ const posts = (server) =>
   // 4. Geopend met een polsbandje: het token gaat mee.
   const tapped = setup({ token: "active-token" });
   await tapped.click("#request-button");
+  tapped.click("#skip-request-message");
+  assert.equal(tapped.elements.get("#request-message-form").hidden, true);
+  assert.equal(tapped.server.state.requests[0].requesterMessage, undefined);
   assert.equal(posts(tapped.server)[0].body.token, "active-token");
   assert.equal(tapped.server.state.requests[0].source, "wristband");
 

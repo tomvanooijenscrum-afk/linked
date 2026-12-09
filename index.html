@@ -123,6 +123,19 @@
           </div>
         </div>
 
+        <form id="request-message-form" class="request-message-form" hidden>
+          <h3 data-i18n="request.message.title">Extra information for the volunteer</h3>
+          <label for="request-message" data-i18n="request.message.label">What should the volunteer know? (Optional)</label>
+          <textarea id="request-message" rows="4" maxlength="500" required></textarea>
+          <div class="request-message-actions">
+            <button id="send-request-message" class="btn btn-primary" type="submit"
+              data-i18n="request.message.send">Send message</button>
+            <button id="skip-request-message" class="btn btn-outline" type="button"
+              data-i18n="request.message.skip">Skip</button>
+          </div>
+        </form>
+        <p id="request-message-status" role="status" hidden></p>
+
         <!-- Wie komt er? Verschijnt zodra een vrijwilliger heeft geaccepteerd. -->
         <section
           id="volunteer-card"

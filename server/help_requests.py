@@ -29,6 +29,7 @@ ACCEPTED_VISIBLE_FOR = timedelta(hours=2)
 # Rem op misbruik van het openbare aanmaken.
 MAX_PENDING = 100
 LIST_LIMIT = 100
+REQUEST_MESSAGE_MAX = 500
 
 # Wat de aanvrager over de vrijwilliger te zien krijgt (zie accept()).
 GENDERS = ("woman", "man", "non_binary", "not_shared")
@@ -170,6 +171,11 @@ def for_volunteer(row, user_id):
         "acceptedAt": row["accepted_at"],
         "acceptedBy": row["accepted_by_name"],
         "acceptedByMe": row["accepted_by"] is not None and row["accepted_by"] == user_id,
+        "requesterMessage": (
+            row["requester_message"]
+            if row["status"] == "pending" or row["accepted_by"] == user_id
+            else None
+        ),
     }
 
 
@@ -235,6 +241,26 @@ def status(db, request_id, secret):
     return for_requester(row, db)
 
 
+def update_message(db, request_id, secret, message):
+    with transaction(db):
+        row = get_required(db, request_id)
+        check_secret(row, secret)
+        if row["status"] == "cancelled":
+            raise WristbandError("REQUEST_CANCELLED", 409)
+        if not isinstance(message, str):
+            raise WristbandError("INVALID_REQUEST_MESSAGE", 400)
+        message = message.strip()
+        if (
+            not 1 <= len(message) <= REQUEST_MESSAGE_MAX
+            or re.search(r"[\x00\ud800-\udfff]", message)
+        ):
+            raise WristbandError("INVALID_REQUEST_MESSAGE", 400)
+        db.execute(
+            "UPDATE help_requests SET requester_message = ?, updated_at = ? WHERE id = ?",
+            (message, now(), request_id),
+        )
+
+
 def update_location(db, request_id, secret, latitude, longitude, accuracy):
     """Live positie van de telefoon van de aanvrager."""
     with transaction(db):
@@ -263,7 +289,8 @@ def cancel(db, request_id, secret):
         db.execute(
             "UPDATE help_requests SET status = 'cancelled', cancelled_at = ?,"
             " updated_at = ?, volunteer_name = NULL, volunteer_gender = NULL,"
-            " volunteer_age = NULL, volunteer_clothing = NULL WHERE id = ?",
+            " volunteer_age = NULL, volunteer_clothing = NULL, requester_message = NULL"
+            " WHERE id = ?",
             (timestamp, timestamp, request_id),
         )
         return for_requester(get(db, request_id))

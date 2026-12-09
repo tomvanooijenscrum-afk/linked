@@ -221,8 +221,19 @@ function createRequestItem(request, isClosest) {
   state.textContent = stateText(request, isClosest);
   title.append(state);
   const details = document.createElement("p");
-  detailsById.set(request.id, details);
-  text.append(title, details);
+  const disclosure = document.createElement("details");
+  disclosure.className = "request-details";
+  const summary = document.createElement("summary");
+  const location = document.createElement("p");
+  const mapLink = document.createElement("a");
+  mapLink.textContent = "Open location on map";
+  mapLink.target = "_blank";
+  mapLink.rel = "noopener noreferrer";
+  const message = document.createElement("p");
+  message.className = "request-details-message";
+  disclosure.append(summary, location, mapLink, message);
+  detailsById.set(request.id, { details, disclosure, summary, location, mapLink, message });
+  text.append(title, details, disclosure);
   item.append(text);
 
   if (request.status === "pending") {
@@ -236,6 +247,36 @@ function createRequestItem(request, isClosest) {
   }
 
   return item;
+}
+
+function updateRequestDetails(elements, request) {
+  const { details, summary, location, mapLink, message } = elements;
+  const live = request.location?.source === "device";
+  details.textContent =
+    `${describeRequestLocation(request.distanceMeters)}${live ? " · live location" : ""} · ` +
+    `${describeSource(request)} · ${formatTime(request.createdAt)}`;
+  const label = request.requesterMessage ? "View details · Message available" : "View details";
+  if (summary.textContent !== label) summary.textContent = label;
+
+  if (live) {
+    const { latitude, longitude, accuracy } = request.location;
+    location.textContent = `Live location: ${latitude}, ${longitude}` +
+      (Number.isFinite(accuracy) ? ` (accuracy ±${Math.round(accuracy)} m)` : "");
+    mapLink.href = `https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=18/${latitude}/${longitude}`;
+  } else {
+    location.textContent = "Live location has not been shared.";
+  }
+  mapLink.hidden = !live;
+  const note = request.requesterMessage ?? "";
+  if (message.textContent !== note) message.textContent = note;
+  message.hidden = !note;
+}
+
+function openRequestDetails(id) {
+  const elements = detailsById.get(id);
+  if (!elements) return;
+  elements.disclosure.open = true;
+  elements.summary.focus();
 }
 
 function renderRequests() {
@@ -271,19 +312,20 @@ function renderRequests() {
   const listChanged = signature !== renderedList;
   if (listChanged) {
     renderedList = signature;
+    const openIds = new Set(
+      [...detailsById].filter(([, elements]) => elements.disclosure.open).map(([id]) => id),
+    );
     detailsById.clear();
     el.requestList.replaceChildren(
       ...ordered.map((request) => createRequestItem(request, request.id === closestId)),
     );
+    for (const id of openIds) {
+      const elements = detailsById.get(id);
+      if (elements) elements.disclosure.open = true;
+    }
   }
   for (const request of ordered) {
-    const details = detailsById.get(request.id);
-    const live = request.distanceMeters === null ? "" : " · live location";
-    if (details) {
-      details.textContent =
-        `${describeRequestLocation(request.distanceMeters)}${live} · ` +
-        `${describeSource(request)} · ${formatTime(request.createdAt)}`;
-    }
+    updateRequestDetails(detailsById.get(request.id), request);
   }
   el.clearRequests.hidden = user?.role !== "admin" || requests.length === 0;
 
@@ -339,7 +381,7 @@ function renderRequests() {
   ]);
   if (mapSignature !== renderedMap) {
     renderedMap = mapSignature;
-    requestMap.update(el.requestsMap, me, mappedRequests, undefined, undefined, others);
+    requestMap.update(el.requestsMap, me, mappedRequests, openRequestDetails, undefined, others);
   }
 }
 

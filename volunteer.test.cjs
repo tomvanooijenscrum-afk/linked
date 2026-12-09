@@ -548,14 +548,37 @@ async function askHelp(server, body = {}) {
   await deviceB.poll();
   assert.ok(!deviceB.leaflet.markers.some((m) => m.tooltip?.startsWith("Request 1")));
   const livePhone = live.device();
+  const disclosure = deviceB.items()[0].children[0].children[2];
+  const [detailSummary, detailLocation, detailMapLink, detailMessage] = disclosure.children;
+  assert.equal(detailSummary.textContent, "View details");
+  assert.equal(detailLocation.textContent, "Live location has not been shared.");
+  assert.equal(detailMapLink.hidden, true);
+  assert.equal(detailMessage.hidden, true);
+  disclosure.open = true;
   const shareRequesterLocation = (latitude) => livePhone.fetch("/api/help-requests/req-1/location", {
     method: "POST",
     headers: { "X-Linked-Request": "1", "X-Linked-Secret": "secret-req-1" },
     body: JSON.stringify({ latitude, longitude: 5.4816 }),
   });
   await shareRequesterLocation(51.4606);
+  const note = "By the east door.\nLook for the red coat.";
+  await livePhone.fetch("/api/help-requests/req-1/message", {
+    method: "PUT",
+    headers: { "X-Linked-Request": "1", "X-Linked-Secret": "secret-req-1" },
+    body: JSON.stringify({ message: note }),
+  });
   await deviceA.poll();
   await deviceB.poll();
+  const updatedDisclosure = deviceB.items()[0].children[0].children[2];
+  const [updatedSummary, updatedLocation, updatedMapLink, updatedMessage] =
+    updatedDisclosure.children;
+  assert.equal(updatedDisclosure.open, true);
+  assert.match(updatedSummary.textContent, /Message available/);
+  assert.match(updatedLocation.textContent, /51\.4606, 5\.4816/);
+  assert.match(updatedMapLink.href, /mlat=51\.4606&mlon=5\.4816/);
+  assert.equal(updatedMapLink.hidden, false);
+  assert.equal(updatedMessage.textContent, note);
+  assert.equal(updatedMessage.hidden, false);
   assert.equal(deviceA.get("nearby-status").textContent, "1 waiting. Closest: 0 m away.",
     "Afstand vanaf de live positie");
   assert.equal(deviceB.get("nearby-status").textContent, "1 waiting. Closest: 1.0 km away.");
